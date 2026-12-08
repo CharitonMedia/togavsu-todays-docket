@@ -1,0 +1,56 @@
+# Today's Docket: a home screen widget that lists the signed-in person's calendar
+# items for today, in the firm's time zone.
+id: todays-docket
+name: Today's Docket
+version: "1.0.0-rc.1"
+author: Chariton Media
+homepage: https://github.com/CharitonMedia/togavsu-todays-docket
+license: Same as Togavsu
+price: Free
+container:
+  image: ghcr.io/charitonmedia/togavsu-todays-docket
+  digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+  port: 8080
+# Calls only the core API; no outside hosts.
+network: []
+permissions:
+  - scope: calendar:read
+    reason: List your calendar items for today.
+  - scope: matters:read
+    reason: Show the matter number and name beside each item.
+  - scope: firm:read
+    reason: Read the firm's time zone, so today starts and ends at the firm's midnight.
+widgets:
+  - id: today
+    title: Today's docket
+    path: /widget
+    size:
+      w: 6
+      h: 3
+    sizes:
+      - w: 4
+        h: 3
+      - w: 6
+        h: 3
+      - w: 6
+        h: 4
+    roles: [admin, attorney, staff]
+    target:
+      page: /calendar
+help:
+  heading: Today's Docket
+  pages:
+    - id: overview
+      title: Today's docket
+      keywords: [today, docket, calendar, schedule, hearings, meetings]
+      covers: [todays-docket.today]
+      body: |
+        The **Today's docket** widget lists your calendar items for today: the time,
+        the title, the matter, and the place. Today runs from midnight to midnight in
+        the firm's time zone.
+
+        - You see only items you're on, and only on matters you can open.
+        - Click an item to open it on the calendar. Click the widget's title to open
+          the whole calendar.
+        - Admins, attorneys, and staff can add the widget to Home. Accountant and
+          client sign-ins don't see it.
