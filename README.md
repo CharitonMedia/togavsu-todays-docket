@@ -33,7 +33,7 @@ If the firm has no time zone set, the widget uses UTC and says so.
 
 ## Build and test
 
-You need Go 1.22 and, for the full test run, a Postgres 17 superuser URL in `TOGAVSU_TEST_DATABASE_URL`. The acceptance test runs the real core in the test process through the module kit (`pkg/modulekit/coretest`). Without the URL it skips.
+You need Go 1.27 and, for the full test run, a Postgres 17 superuser URL in `TOGAVSU_TEST_DATABASE_URL`. The acceptance test runs the real core in the test process through the module kit (`pkg/modulekit/coretest`). Without the URL it skips.
 
 ```sh
 go test ./...
