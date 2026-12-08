@@ -83,7 +83,12 @@ func TestAcceptance(t *testing.T) {
 		if matter != "" {
 			body["matter_id"] = matter
 		}
-		c.Admin.Must(http.StatusCreated, http.MethodPost, "/api/v1/calendar-events", body)
+		// The admin is outside the wall, so the attorney adds the walled matter's item.
+		by := c.Admin
+		if matter == c.Walled {
+			by = c.Attorney
+		}
+		by.Must(http.StatusCreated, http.MethodPost, "/api/v1/calendar-events", body)
 	}
 	add("Fictional open matter meeting", c.Open, "Fictional Room A", 0, 9, c.Attorney.ID, c.Staff.ID)
 	add("Fictional walled matter hearing", c.Walled, "Fictional Courtroom 2", 0, 11, c.Attorney.ID)
