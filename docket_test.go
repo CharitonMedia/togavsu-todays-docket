@@ -2,6 +2,8 @@ package docket
 
 import (
 	"encoding/json"
+	"io"
+	"log"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -289,6 +291,23 @@ func TestCoreDown(t *testing.T) {
 	rec := get(h, "/widget?context=ctx-attorney", nil)
 	if rec.Code != http.StatusBadGateway || !strings.Contains(rec.Body.String(), "reach Togavsu right now") {
 		t.Fatalf("widget: %d %s", rec.Code, rec.Body)
+	}
+}
+
+// When the core can't be reached at all, a viewer with a token is told to try again,
+// not to sign in.
+func TestCoreUnreachable(t *testing.T) {
+	srv := New(Config{Core: "http://127.0.0.1:1", Token: "test-token", Log: log.New(io.Discard, "", 0)})
+	h := srv.Handler()
+	rec := get(h, "/widget?context=ctx-attorney", nil)
+	if rec.Code != http.StatusBadGateway || !strings.Contains(rec.Body.String(), "reach Togavsu right now") {
+		t.Fatalf("widget: %d %s", rec.Code, rec.Body)
+	}
+	if rec = get(h, "/api/today?context=ctx-attorney", nil); rec.Code != http.StatusBadGateway {
+		t.Fatalf("today: %d %s", rec.Code, rec.Body)
+	}
+	if rec = get(h, "/widget", nil); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("no token: %d %s", rec.Code, rec.Body)
 	}
 }
 

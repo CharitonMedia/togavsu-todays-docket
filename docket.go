@@ -180,6 +180,10 @@ func (s *Server) viewer(r *http.Request) (viewer, error) {
 		return viewer{}, err
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode >= http.StatusInternalServerError {
+		_, _ = io.Copy(io.Discard, resp.Body)
+		return viewer{}, fmt.Errorf("todays-docket: context token check answered %d", resp.StatusCode)
+	}
 	if resp.StatusCode != http.StatusOK {
 		_, _ = io.Copy(io.Discard, resp.Body)
 		return viewer{}, errNoViewer
@@ -450,8 +454,13 @@ func heading(d Docket) string {
 // widget is the home screen widget.
 func (s *Server) widget(w http.ResponseWriter, r *http.Request) {
 	v, err := s.viewer(r)
-	if err != nil {
+	if errors.Is(err, errNoViewer) {
 		s.render(w, http.StatusUnauthorized, pageData{Heading: "Today", Message: "Sign in through Togavsu to see today's docket."})
+		return
+	}
+	if err != nil {
+		s.c.Log.Printf("todays-docket: %v", err)
+		s.render(w, http.StatusBadGateway, pageData{Heading: "Today", Message: "Today's docket can't reach Togavsu right now. Try again in a minute."})
 		return
 	}
 	if !v.canReadCalendar() {
@@ -476,8 +485,13 @@ func (s *Server) widget(w http.ResponseWriter, r *http.Request) {
 func (s *Server) today(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	v, err := s.viewer(r)
-	if err != nil {
+	if errors.Is(err, errNoViewer) {
 		writeProblem(w, http.StatusUnauthorized, "unauthenticated", "a verified context token is required")
+		return
+	}
+	if err != nil {
+		s.c.Log.Printf("todays-docket: %v", err)
+		writeProblem(w, http.StatusBadGateway, "core_unavailable", "the core didn't answer")
 		return
 	}
 	if !v.canReadCalendar() {
