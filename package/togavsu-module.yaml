@@ -2,7 +2,7 @@
 # items for today, in the firm's time zone.
 id: todays-docket
 name: Today's Docket
-version: "1.0.0-rc.1"
+version: "1.0.0"
 author: Chariton Media
 homepage: https://github.com/CharitonMedia/togavsu-todays-docket
 license: Same as Togavsu
