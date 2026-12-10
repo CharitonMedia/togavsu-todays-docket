@@ -1,0 +1,163 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "Today's Docket module API",
+  "version": "1.0.0",
+  "description": "Agent API of the todays-docket Togavsu module, served by the core under /m/todays-docket/api/. Every call carries the viewer's X-Togavsu-Context-Token. The module stores nothing; it reads the core as the viewer, so walls, roles, and approved scopes apply."
+ },
+ "servers": [
+  {
+   "url": "/m/todays-docket"
+  }
+ ],
+ "security": [
+  {
+   "contextToken": []
+  }
+ ],
+ "paths": {
+  "/api/today": {
+   "get": {
+    "operationId": "getTodaysDocket",
+    "summary": "The viewer's calendar items for today, in the firm's time zone",
+    "description": "The same list the Today's docket widget shows: only items the viewer is on, all-day items first, then by start time. Admin, attorney, and staff roles only; any other role gets code forbidden (403).",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Docket"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  }
+ },
+ "components": {
+  "securitySchemes": {
+   "contextToken": {
+    "type": "apiKey",
+    "in": "header",
+    "name": "X-Togavsu-Context-Token"
+   }
+  },
+  "responses": {
+   "Problem": {
+    "description": "Refused. code is unauthenticated (401), forbidden (403), or core_unavailable (502).",
+    "content": {
+     "application/problem+json": {
+      "schema": {
+       "$ref": "#/components/schemas/Problem"
+      }
+     }
+    }
+   }
+  },
+  "schemas": {
+   "Problem": {
+    "type": "object",
+    "properties": {
+     "status": {
+      "type": "integer"
+     },
+     "code": {
+      "type": "string"
+     },
+     "detail": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "status",
+     "code",
+     "detail"
+    ]
+   },
+   "Docket": {
+    "type": "object",
+    "properties": {
+     "date": {
+      "type": "string",
+      "format": "date",
+      "description": "Today in the firm's time zone"
+     },
+     "time_zone": {
+      "type": "string",
+      "description": "The firm's time zone, or UTC when it isn't set"
+     },
+     "items": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Item"
+      }
+     },
+     "note": {
+      "type": "string",
+      "description": "Why today follows UTC, when it does"
+     }
+    },
+    "required": [
+     "date",
+     "time_zone",
+     "items"
+    ]
+   },
+   "Item": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string",
+      "description": "The core calendar event id"
+     },
+     "title": {
+      "type": "string"
+     },
+     "kind": {
+      "type": "string",
+      "description": "The core calendar kind: court_date, client_meeting, deadline, block, or other"
+     },
+     "starts_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "ends_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "all_day": {
+      "type": "boolean"
+     },
+     "time": {
+      "type": "string",
+      "description": "The time of day as the widget shows it, in the firm's time zone"
+     },
+     "matter_id": {
+      "type": "string"
+     },
+     "matter": {
+      "type": "string",
+      "description": "The matter's number and name. Left out when the item has no matter or the viewer can't open it."
+     },
+     "location": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "title",
+     "kind",
+     "starts_at",
+     "ends_at",
+     "all_day",
+     "time"
+    ]
+   }
+  }
+ }
+}

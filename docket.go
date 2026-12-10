@@ -50,6 +50,12 @@ var packageFS embed.FS
 //go:embed static
 var staticFS embed.FS
 
+// openapiJSON describes the JSON endpoints. The core makes an agent tool from each
+// operation in it, so a new endpoint goes in this file too.
+//
+//go:embed openapi.json
+var openapiJSON []byte
+
 // Files returns the package files (the manifest) by package path.
 func Files() (map[string][]byte, error) {
 	dir, err := fs.Sub(packageFS, "package")
@@ -94,12 +100,13 @@ func New(c Config) *Server {
 	return &Server{c: c}
 }
 
-// Handler serves the widget, its JSON twin for agents, the static files, and a health
-// check.
+// Handler serves the widget, its JSON twin for agents, the description of the JSON
+// endpoints, the static files, and a health check.
 func (s *Server) Handler() http.Handler {
 	m := http.NewServeMux()
 	m.HandleFunc("GET /widget", s.widget)
 	m.HandleFunc("GET /api/today", s.today)
+	m.HandleFunc("GET /api/openapi.json", s.openapi)
 	m.HandleFunc("GET /static/{name}", s.static)
 	m.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "ok") })
 	return m
@@ -510,6 +517,13 @@ func (s *Server) today(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(d)
+}
+
+// openapi serves openapi.json. It needs no context token: it lists the endpoints and
+// holds no firm data.
+func (s *Server) openapi(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	_, _ = w.Write(openapiJSON)
 }
 
 func writeProblem(w http.ResponseWriter, status int, code, detail string) {
