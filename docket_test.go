@@ -238,6 +238,9 @@ func TestNoViewer(t *testing.T) {
 			t.Fatalf("%s: %d", target, rec.Code)
 		}
 	}
+	if rec := get(h, "/api/today", map[string]string{"X-Togavsu-Context-Token": "forged"}); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("forged header token: %d", rec.Code)
+	}
 	if f.calendarCalls() != 0 {
 		t.Fatal("read the calendar without a viewer")
 	}
