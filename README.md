@@ -31,6 +31,8 @@ If the firm has no time zone set, the widget uses UTC and says so.
 
 `GET /m/todays-docket/api/today` returns the same day as JSON. Send the viewer's context token in the `X-Togavsu-Context-Token` header. The answer holds `date`, `time_zone`, and `items`; each item has `id`, `title`, `kind`, `starts_at`, `ends_at`, `all_day`, `time`, `matter_id`, `matter`, and `location`. A role that can't read the calendar gets 403.
 
+`GET /m/todays-docket/api/openapi.json` describes this endpoint (operation `getTodaysDocket`). Togavsu turns each operation in it into a tool a firm's agents can call.
+
 ## Build and test
 
 You need Go 1.27 and, for the full test run, a Postgres 17 superuser URL in `TOGAVSU_TEST_DATABASE_URL`. The acceptance test runs the real core in the test process through the module kit (`pkg/modulekit/coretest`). Without the URL it skips.
