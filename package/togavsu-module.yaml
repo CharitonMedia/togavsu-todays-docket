@@ -54,3 +54,14 @@ help:
           the whole calendar.
         - Admins, attorneys, and staff can add the widget to Home. Accountant and
           client sign-ins don't see it.
+    - id: agents
+      title: Agent endpoints
+      keywords: [api, agent, openapi]
+      covers: []
+      body: |
+        The docket is also a JSON endpoint under `/m/todays-docket/api/`. The OpenAPI document is at `/m/todays-docket/api/openapi.json`.
+
+        To call it, post `{}` to `POST /api/v1/modules/todays-docket/context-tokens` with a signed-in user's bearer token (scope `modules:read`), then send the returned `token` in the `X-Togavsu-Context-Token` header.
+
+        Reads: GET today.
+        The module has no actions to call. Only admin, attorney and staff sign-ins can read the docket; any other role gets 403 forbidden.
