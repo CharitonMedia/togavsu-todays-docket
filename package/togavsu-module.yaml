@@ -57,9 +57,11 @@ help:
     - id: agents
       title: Agent endpoints
       keywords: [api, agent, openapi]
-      covers: [todays-docket.today]
+      covers: []
       body: |
-        The docket is also a JSON endpoint under `/m/todays-docket/api/`, called with a context token from `POST /api/v1/modules/todays-docket/context-tokens`. The OpenAPI document is at `/m/todays-docket/api/openapi.json`.
+        The docket is also a JSON endpoint under `/m/todays-docket/api/`. The OpenAPI document is at `/m/todays-docket/api/openapi.json`.
+
+        To call it, post `{}` to `POST /api/v1/modules/todays-docket/context-tokens` with a signed-in user's bearer token (scope `modules:read`), then send the returned `token` in the `X-Togavsu-Context-Token` header.
 
         Reads: GET today.
         The module has no actions to call. Only admin, attorney and staff sign-ins can read the docket; any other role gets 403 forbidden.
