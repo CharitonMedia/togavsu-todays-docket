@@ -2,7 +2,7 @@ module github.com/CharitonMedia/togavsu-todays-docket
 
 go 1.27
 
-require github.com/CharitonMedia/togavsu v1.0.1-0.20261208131553-e861c004d319
+require github.com/CharitonMedia/togavsu v1.0.1-rc.2.0.20261219185912-f9ee144ac4d4
 
 require (
 	github.com/jackc/pgpassfile v1.0.0 // indirect

@@ -83,25 +83,21 @@ func TestAcceptance(t *testing.T) {
 		if matter != "" {
 			body["matter_id"] = matter
 		}
-		// The admin is outside the wall, so the attorney adds the walled matter's item.
-		by := c.Admin
-		if matter == c.Walled {
-			by = c.Attorney
-		}
-		by.Must(http.StatusCreated, http.MethodPost, "/api/v1/calendar-events", body)
+		c.Admin.Must(http.StatusCreated, http.MethodPost, "/api/v1/calendar-events", body)
 	}
 	add("Fictional open matter meeting", c.Open, "Fictional Room A", 0, 9, c.Attorney.ID, c.Staff.ID)
-	add("Fictional walled matter hearing", c.Walled, "Fictional Courtroom 2", 0, 11, c.Attorney.ID)
+	second, _ := c.Matter("Fictional second matter", "", nil)
+	add("Fictional second matter hearing", second, "Fictional Courtroom 2", 0, 11, c.Attorney.ID, c.Staff.ID)
 	add("Fictional staff only item", "", "", 0, 14, c.Staff.ID)
 	add("Fictional tomorrow item", c.Open, "", 1, 9, c.Attorney.ID, c.Staff.ID)
 	add("Fictional yesterday item", c.Open, "", -1, 9, c.Attorney.ID, c.Staff.ID)
 
-	// The attorney inside the wall sees their two items today, with the matter and place.
+	// The attorney sees their two items today, with the matter and place.
 	r, ok := widget(t, c, coretest.Attorney)
 	if !ok || r.Code != http.StatusOK {
 		t.Fatalf("attorney widget: %d %s", r.Code, r.Body)
 	}
-	for _, want := range []string{"Fictional open matter meeting", "Fictional walled matter hearing", "Fictional Room A", "Fictional Courtroom 2", "9:00 AM to 10:00 AM"} {
+	for _, want := range []string{"Fictional open matter meeting", "Fictional second matter hearing", "Fictional Room A", "Fictional Courtroom 2", "9:00 AM to 10:00 AM"} {
 		if !strings.Contains(r.Body, want) {
 			t.Errorf("attorney widget lacks %q:\n%s", want, r.Body)
 		}
@@ -111,13 +107,15 @@ func TestAcceptance(t *testing.T) {
 			t.Errorf("attorney widget shows %q", not)
 		}
 	}
-	// Staff, outside the wall, see their own two items and nothing walled.
+	// Staff see their three items today, on every matter.
 	r, ok = widget(t, c, coretest.Staff)
-	if !ok || r.Code != http.StatusOK || !strings.Contains(r.Body, "Fictional open matter meeting") || !strings.Contains(r.Body, "Fictional staff only item") {
+	if !ok || r.Code != http.StatusOK {
 		t.Fatalf("staff widget: %d %s", r.Code, r.Body)
 	}
-	if strings.Contains(r.Body, "walled") {
-		t.Fatalf("staff see the walled item: %s", r.Body)
+	for _, want := range []string{"Fictional open matter meeting", "Fictional second matter hearing", "Fictional staff only item"} {
+		if !strings.Contains(r.Body, want) {
+			t.Errorf("staff widget lacks %q:\n%s", want, r.Body)
+		}
 	}
 	// The admin is on nothing today.
 	if r, ok = widget(t, c, coretest.Admin); !ok || r.Code != http.StatusOK || !strings.Contains(r.Body, "Nothing on your calendar today.") {

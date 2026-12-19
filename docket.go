@@ -3,7 +3,7 @@
 //
 // The module runs in its own container and stores nothing. Each request reads the core
 // API with the module's token plus the viewer's context token, so the core answers with
-// exactly what that viewer may see: matter walls, roles, and approved scopes all apply.
+// exactly what that viewer may see: roles and approved scopes apply.
 // It makes no internet calls and uses no AI.
 package docket
 
@@ -32,7 +32,7 @@ import (
 // ID and Version match package/togavsu-module.yaml.
 const (
 	ID      = "todays-docket"
-	Version = "1.0.1"
+	Version = "1.0.2"
 	// Prefix is where the core serves this module's pages: /m/{module id}.
 	Prefix = "/m/" + ID
 )
