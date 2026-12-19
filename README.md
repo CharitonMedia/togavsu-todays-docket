@@ -7,7 +7,6 @@ It's the smallest Togavsu module there is. It stores nothing, makes no internet 
 ## What you see
 
 - Only items you're on. An item someone else is on stays off your list.
-- Only items on matters you can open. A matter walled off from you keeps its items off your list.
 - All-day items first, then the rest by start time.
 - Click an item to open it on the calendar. Click the widget's title to open the whole calendar.
 

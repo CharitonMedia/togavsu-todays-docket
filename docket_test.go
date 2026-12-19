@@ -99,7 +99,7 @@ const (
 	attorneyID = "0190a000-0000-7000-8000-000000000001"
 	otherID    = "0190a000-0000-7000-8000-000000000002"
 	matterID   = "0190a000-0000-7000-8000-0000000000aa"
-	wallID     = "0190a000-0000-7000-8000-0000000000bb"
+	unlistedID = "0190a000-0000-7000-8000-0000000000bb"
 )
 
 // The clock: 11:30 PM on December 4 in Chicago, already December 5 in UTC.
@@ -167,7 +167,7 @@ func TestWidgetListsTodayInFirmZone(t *testing.T) {
 		event("e4", "Fictional yesterday item", "other", chicago(t, 3, 22, 0), chicago(t, 4, 0, 0), false, "", attorneyID),
 		event("e5", "Fictional tomorrow item", "other", chicago(t, 5, 0, 0), chicago(t, 5, 1, 0), false, "", attorneyID),
 		event("e6", "Fictional someone else's item", "other", chicago(t, 4, 13, 0), chicago(t, 4, 14, 0), false, "", otherID),
-		event("e7", "Fictional walled matter item", "other", chicago(t, 4, 15, 0), chicago(t, 4, 16, 0), false, wallID, attorneyID),
+		event("e7", "Fictional unlisted matter item", "other", chicago(t, 4, 15, 0), chicago(t, 4, 16, 0), false, unlistedID, attorneyID),
 	}
 	h := serve(t, f)
 	rec := get(h, "/widget?context=ctx-attorney", nil)
