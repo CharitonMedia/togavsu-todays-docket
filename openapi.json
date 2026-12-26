@@ -2,7 +2,7 @@
  "openapi": "3.1.0",
  "info": {
   "title": "Today's Docket module API",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "Agent API of the todays-docket Togavsu module, served by the core under /m/todays-docket/api/. Every call carries the viewer's X-Togavsu-Context-Token. The module stores nothing; it reads the core as the viewer, so roles and approved scopes apply."
  },
  "servers": [
