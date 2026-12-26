@@ -24,7 +24,7 @@ import (
 	"sort"
 	"strings"
 	"time"
-	_ "time/tzdata" // the image has no zone files; the firm's zone comes from here
+	_ "time/tzdata" // a fallback: the image carries /usr/share/zoneinfo, and Go reads that first
 
 	"github.com/CharitonMedia/togavsu/pkg/modulekit"
 )
@@ -32,7 +32,7 @@ import (
 // ID and Version match package/togavsu-module.yaml.
 const (
 	ID      = "todays-docket"
-	Version = "1.0.3"
+	Version = "1.0.4"
 	// Prefix is where the core serves this module's pages: /m/{module id}.
 	Prefix = "/m/" + ID
 )
