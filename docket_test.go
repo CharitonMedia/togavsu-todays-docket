@@ -1,17 +1,24 @@
 package docket
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"io"
 	"log"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 )
+
+// cursorText is the core's calendar cursor shape: base64 (URL alphabet, no padding) of
+// "o:<offset>", the offset the next page starts at.
+var cursorText = regexp.MustCompile(`^o:(0|[1-9][0-9]*)$`)
 
 // fakeCore answers the four core calls the module makes, as the real core shapes them.
 type fakeCore struct {
@@ -55,7 +62,16 @@ func (f *fakeCore) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		f.queries = append(f.queries, q)
 		start := 0
 		if c := q.Get("cursor"); c != "" {
-			start = len(c)
+			raw, err := base64.RawURLEncoding.DecodeString(c)
+			if err != nil || !cursorText.MatchString(string(raw)) {
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
+			n, _ := strconv.Atoi(strings.TrimPrefix(string(raw), "o:"))
+			start = n
+		}
+		if start > len(f.events) {
+			start = len(f.events)
 		}
 		size := f.pageSize
 		if size == 0 {
@@ -64,7 +80,7 @@ func (f *fakeCore) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		end := min(start+size, len(f.events))
 		var next any
 		if end < len(f.events) {
-			next = strings.Repeat("x", end)
+			next = base64.RawURLEncoding.EncodeToString([]byte("o:" + strconv.Itoa(end)))
 		}
 		data := f.events[start:end]
 		if data == nil {
@@ -98,6 +114,8 @@ func (f *fakeCore) calendarCalls() int {
 const (
 	attorneyID = "0190a000-0000-7000-8000-000000000001"
 	otherID    = "0190a000-0000-7000-8000-000000000002"
+	adminID    = "0190a000-0000-7000-8000-000000000003"
+	staffID    = "0190a000-0000-7000-8000-000000000004"
 	matterID   = "0190a000-0000-7000-8000-0000000000aa"
 	unlistedID = "0190a000-0000-7000-8000-0000000000bb"
 )
@@ -114,9 +132,12 @@ func chicago(t *testing.T, day, hour, minute int) string {
 	return time.Date(2026, 12, day, hour, minute, 0, 0, loc).UTC().Format(time.RFC3339)
 }
 
+// event is one row of the core's calendar list answer. The core always sends
+// external_owner_user_id, null for an event made in Togavsu and the owner's id for one
+// synced from a user's own outside calendar.
 func event(id, title, kind, starts, ends string, allDay bool, matter string, attendees ...string) map[string]any {
 	e := map[string]any{"id": id, "title": title, "kind": kind, "starts_at": starts, "ends_at": ends, "all_day": allDay,
-		"location": "", "attendee_user_ids": attendees, "matter_id": nil}
+		"location": "", "attendee_user_ids": attendees, "matter_id": nil, "external_owner_user_id": nil}
 	if matter != "" {
 		e["matter_id"] = matter
 	}
@@ -128,7 +149,9 @@ func newFake(t *testing.T) *fakeCore {
 	return &fakeCore{
 		zone: "America/Chicago",
 		viewers: map[string]map[string]any{
+			"ctx-admin":      {"viewer_user_id": adminID, "roles": []string{"admin"}},
 			"ctx-attorney":   {"viewer_user_id": attorneyID, "roles": []string{"attorney"}},
+			"ctx-staff":      {"viewer_user_id": staffID, "roles": []string{"staff"}},
 			"ctx-accountant": {"viewer_user_id": otherID, "roles": []string{"accountant"}},
 			"ctx-client":     {"viewer_user_id": otherID, "roles": []string{"client"}},
 		},
@@ -138,9 +161,15 @@ func newFake(t *testing.T) *fakeCore {
 
 func serve(t *testing.T, f *fakeCore) http.Handler {
 	t.Helper()
+	return serveAt(t, f, testNow)
+}
+
+// serveAt serves the module against the fake core with the module's clock reading now.
+func serveAt(t *testing.T, f *fakeCore, now time.Time) http.Handler {
+	t.Helper()
 	core := httptest.NewServer(f)
 	t.Cleanup(core.Close)
-	return New(Config{Core: core.URL, Token: "module-token", Now: func() time.Time { return testNow }}).Handler()
+	return New(Config{Core: core.URL, Token: "module-token", Now: func() time.Time { return now }}).Handler()
 }
 
 func get(h http.Handler, target string, hdr map[string]string) *httptest.ResponseRecorder {
@@ -347,5 +376,194 @@ func TestStatic(t *testing.T) {
 	}
 	if rec := get(h, "/healthz", nil); rec.Code != http.StatusOK {
 		t.Fatalf("healthz: %d", rec.Code)
+	}
+}
+
+// The repair report's 4 to 4:30 PM court appearance, seeded with the admin, the
+// attorney and the staff as participants: each of them sees it on today's docket at
+// 4:00 PM, labelled Court and linked to the calendar event, and an item on someone
+// else's calendar in the same list stays off every one of them.
+func TestCourtEventForParticipants(t *testing.T) {
+	f := newFake(t)
+	court := event("e1", "Fictional court appearance", "court_date", chicago(t, 4, 16, 0), chicago(t, 4, 16, 30), false, "", attorneyID, adminID, staffID)
+	court["location"] = "Fictional Courthouse"
+	meeting := event("e0", "Fictional morning meeting", "client_meeting", chicago(t, 4, 9, 0), chicago(t, 4, 10, 0), false, matterID, attorneyID)
+	f.events = []map[string]any{court, meeting}
+	h := serve(t, f)
+	for _, ctx := range []string{"ctx-admin", "ctx-attorney", "ctx-staff"} {
+		rec := get(h, "/widget?context="+ctx, nil)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%s widget: %d %s", ctx, rec.Code, rec.Body)
+		}
+		body := rec.Body.String()
+		for _, want := range []string{"Fictional court appearance", "4:00 PM to 4:30 PM", `<span class="kind">Court</span>`,
+			`data-navigate="/calendar/events/e1"`, "Fictional Courthouse"} {
+			if !strings.Contains(body, want) {
+				t.Errorf("%s widget lacks %q:\n%s", ctx, want, body)
+			}
+		}
+	}
+	// The attorney's docket lists the morning meeting before the court appearance,
+	// each item linking to its own calendar event.
+	body := get(h, "/widget?context=ctx-attorney", nil).Body.String()
+	i0, i1 := strings.Index(body, `data-item="e0"`), strings.Index(body, `data-item="e1"`)
+	if i0 < 0 || i1 < 0 || i0 > i1 {
+		t.Errorf("the meeting should precede the court appearance:\n%s", body)
+	}
+	// The fake list ignores the core's user filter, so someone else's item arrives in
+	// every answer; the module keeps it off. The real core would not return it at all.
+	f.events = append(f.events, event("e2", "Fictional other people's item", "other", chicago(t, 4, 17, 0), chicago(t, 4, 18, 0), false, "", otherID))
+	for _, ctx := range []string{"ctx-admin", "ctx-attorney", "ctx-staff"} {
+		if body := get(h, "/widget?context="+ctx, nil).Body.String(); strings.Contains(body, "other people") {
+			t.Errorf("%s widget shows someone else's item", ctx)
+		}
+	}
+}
+
+// An event synced from the viewer's own outside calendar, with no attendees: the core
+// lists it for its external owner (calendar's matchEvent keeps an event when the viewer
+// is an attendee or the event's external owner), My Calendar shows it, and the docket
+// must too. The owner's docket shows it; nobody else's does. This is the repair
+// report's missing 4 PM court event.
+func TestOwnedEventShowsOnOwnersDocket(t *testing.T) {
+	f := newFake(t)
+	owned := event("e1", "Fictional court appearance", "court_date", chicago(t, 4, 16, 0), chicago(t, 4, 16, 30), false, "")
+	owned["external_owner_user_id"] = attorneyID
+	f.events = []map[string]any{owned}
+	h := serve(t, f)
+	rec := get(h, "/widget?context=ctx-attorney", nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("owner widget: %d %s", rec.Code, rec.Body)
+	}
+	body := rec.Body.String()
+	for _, want := range []string{"Fictional court appearance", "4:00 PM to 4:30 PM", `<span class="kind">Court</span>`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("owner widget lacks %q:\n%s", want, body)
+		}
+	}
+	j := get(h, "/api/today", map[string]string{"X-Togavsu-Context-Token": "ctx-attorney"})
+	var d Docket
+	if j.Code != http.StatusOK || json.Unmarshal(j.Body.Bytes(), &d) != nil || len(d.Items) != one || d.Items[zero].ID != "e1" {
+		t.Fatalf("owner api: %d %s", j.Code, j.Body)
+	}
+	for _, ctx := range []string{"ctx-admin", "ctx-staff"} {
+		if body := get(h, "/widget?context="+ctx, nil).Body.String(); strings.Contains(body, "Fictional court appearance") {
+			t.Errorf("%s widget shows an event that is not theirs", ctx)
+		}
+	}
+}
+
+// One clear empty state per widget: every state of the page answers with at most one
+// message paragraph and never a message beside a list. The firm-zone fallback note
+// stands alone beside a list of items, and joins the single empty message when the day
+// is empty, so an empty widget says its one clear thing once.
+func TestOneEmptyStatePerWidget(t *testing.T) {
+	messages := func(body string) int { return strings.Count(body, `class="empty"`) }
+	meeting := event("e1", "Fictional meeting", "client_meeting", chicago(t, 4, 9, 0), chicago(t, 4, 10, 0), false, matterID, attorneyID)
+
+	// An empty day: one message, no list, no note.
+	f := newFake(t)
+	body := get(serve(t, f), "/widget?context=ctx-attorney", nil).Body.String()
+	if messages(body) != one || strings.Contains(body, "<ol>") || !strings.Contains(body, "Nothing on your calendar today.") {
+		t.Errorf("empty day:\n%s", body)
+	}
+	// A day with items: the list, and no message.
+	f = newFake(t)
+	f.events = []map[string]any{meeting}
+	body = get(serve(t, f), "/widget?context=ctx-attorney", nil).Body.String()
+	if messages(body) != zero || !strings.Contains(body, "<ol>") {
+		t.Errorf("items day:\n%s", body)
+	}
+	// The firm-zone fallback, empty day: the note joins the one empty message.
+	f = newFake(t)
+	f.zone = ""
+	body = get(serve(t, f), "/widget?context=ctx-attorney", nil).Body.String()
+	if messages(body) != one || strings.Contains(body, `class="note"`) || !strings.Contains(body, "so today follows UTC") {
+		t.Errorf("empty day, no firm zone:\n%s", body)
+	}
+	// The firm-zone fallback, items day: the note stands alone beside the list. The
+	// UTC day is December 5, so the item is on December 5 in UTC.
+	f = newFake(t)
+	f.zone = ""
+	f.events = []map[string]any{event("e2", "Fictional meeting", "client_meeting", chicago(t, 5, 9, 0), chicago(t, 5, 10, 0), false, matterID, attorneyID)}
+	body = get(serve(t, f), "/widget?context=ctx-attorney", nil).Body.String()
+	if messages(body) != zero || !strings.Contains(body, `class="note"`) || !strings.Contains(body, "so today follows UTC") {
+		t.Errorf("items day, no firm zone:\n%s", body)
+	}
+	// The core not answering: one message, no list.
+	f = newFake(t)
+	f.fail = true
+	body = get(serve(t, f), "/widget?context=ctx-attorney", nil).Body.String()
+	if messages(body) != one || strings.Contains(body, "<ol>") {
+		t.Errorf("core down:\n%s", body)
+	}
+}
+
+// The day window across Chicago's daylight transitions: the day before spring forward
+// (March 8 2026), the 23-hour spring forward day itself, and the 25-hour fall back day
+// (November 1 2026). Today is the firm's calendar day however many UTC hours it holds,
+// and the 4 PM court event is on it at its wall-clock time.
+func TestFirmDayWindowAtDaylightTransition(t *testing.T) {
+	loc, err := time.LoadLocation("America/Chicago")
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := func(month time.Month, day, hr, mi int) string {
+		return time.Date(2026, month, day, hr, mi, 0, 0, loc).UTC().Format(time.RFC3339)
+	}
+	for _, tc := range []struct {
+		name    string
+		now     time.Time
+		from    string
+		to      string
+		heading string
+		starts  string
+		ends    string
+	}{
+		{
+			name:    "the day before spring forward",
+			now:     time.Date(2026, 3, 7, 22, 0, 0, 0, time.UTC),
+			from:    "2026-03-07T06:00:00Z",
+			to:      "2026-03-08T06:00:00Z",
+			heading: "Today, Saturday, March 7",
+			starts:  at(time.March, 7, 16, 0),
+			ends:    at(time.March, 7, 16, 30),
+		},
+		{
+			name:    "the 23-hour spring forward day",
+			now:     time.Date(2026, 3, 8, 15, 0, 0, 0, time.UTC),
+			from:    "2026-03-08T06:00:00Z",
+			to:      "2026-03-09T05:00:00Z",
+			heading: "Today, Sunday, March 8",
+			starts:  at(time.March, 8, 16, 0),
+			ends:    at(time.March, 8, 16, 30),
+		},
+		{
+			name:    "the 25-hour fall back day",
+			now:     time.Date(2026, 11, 1, 18, 0, 0, 0, time.UTC),
+			from:    "2026-11-01T05:00:00Z",
+			to:      "2026-11-02T06:00:00Z",
+			heading: "Today, Sunday, November 1",
+			starts:  at(time.November, 1, 16, 0),
+			ends:    at(time.November, 1, 16, 30),
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newFake(t)
+			f.events = []map[string]any{event("e1", "Fictional court appearance", "court_date", tc.starts, tc.ends, false, "", attorneyID)}
+			rec := get(serveAt(t, f, tc.now), "/widget?context=ctx-attorney", nil)
+			if rec.Code != http.StatusOK {
+				t.Fatalf("widget: %d %s", rec.Code, rec.Body)
+			}
+			if q := f.queries[zero]; q.Get("from_time") != tc.from || q.Get("to_time") != tc.to {
+				t.Errorf("window %s .. %s, want %s .. %s", q.Get("from_time"), q.Get("to_time"), tc.from, tc.to)
+			}
+			body := rec.Body.String()
+			for _, want := range []string{tc.heading, "4:00 PM to 4:30 PM", "Fictional court appearance"} {
+				if !strings.Contains(body, want) {
+					t.Errorf("widget lacks %q:\n%s", want, body)
+				}
+			}
+		})
 	}
 }

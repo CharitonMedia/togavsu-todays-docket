@@ -263,15 +263,19 @@ func (s *Server) zone(ctx context.Context, tok string) (*time.Location, string, 
 }
 
 type calendarEvent struct {
-	ID        string    `json:"id"`
-	Title     string    `json:"title"`
-	Kind      string    `json:"kind"`
-	StartsAt  time.Time `json:"starts_at"`
-	EndsAt    time.Time `json:"ends_at"`
-	AllDay    bool      `json:"all_day"`
-	MatterID  *string   `json:"matter_id"`
-	Location  string    `json:"location"`
-	Attendees []string  `json:"attendee_user_ids"`
+	ID       string    `json:"id"`
+	Title    string    `json:"title"`
+	Kind     string    `json:"kind"`
+	StartsAt time.Time `json:"starts_at"`
+	EndsAt   time.Time `json:"ends_at"`
+	AllDay   bool      `json:"all_day"`
+	MatterID *string   `json:"matter_id"`
+	Location string    `json:"location"`
+	// ExternalOwner is the user whose own outside calendar an event was synced
+	// from. The core sends it null for an event made in Togavsu, which decodes to
+	// the empty string, and the owner's id for a synced event.
+	ExternalOwner string   `json:"external_owner_user_id"`
+	Attendees     []string `json:"attendee_user_ids"`
 }
 
 // events lists the viewer's calendar items between from and to, every page.
@@ -341,7 +345,7 @@ func (s *Server) Load(ctx context.Context, v viewer) (Docket, error) {
 		if !e.StartsAt.Before(end) || (!e.EndsAt.After(start) && e.StartsAt.Before(start)) {
 			continue
 		}
-		if !attends(e, v.UserID) {
+		if !eligible(e, v.UserID) {
 			continue
 		}
 		it := Item{ID: e.ID, Title: e.Title, Kind: e.Kind, StartsAt: e.StartsAt, EndsAt: e.EndsAt, AllDay: e.AllDay, Location: strings.TrimSpace(e.Location)}
@@ -372,9 +376,16 @@ func (s *Server) Load(ctx context.Context, v viewer) (Docket, error) {
 	return d, nil
 }
 
-// attends reports whether user is on the item. The core's user filter already asks for
-// this; the check keeps a list that ignored the filter from showing someone else's day.
-func attends(e calendarEvent, user string) bool {
+// eligible reports whether the item is in the viewer's scope: the viewer is on it, or
+// it was synced from the viewer's own outside calendar. This is the core's scope for a
+// user's calendar list: the core keeps an event for the viewer when the viewer is an
+// attendee or the event's external owner, so My Calendar and this docket show the same
+// items. The core's user filter already asks for this; the check keeps a list that
+// ignored the filter from showing someone else's day.
+func eligible(e calendarEvent, user string) bool {
+	if e.ExternalOwner != "" && e.ExternalOwner == user {
+		return true
+	}
 	for _, a := range e.Attendees {
 		if a == user {
 			return true
@@ -422,14 +433,14 @@ var page = template.Must(template.New("widget").Funcs(template.FuncMap{
 <script src="{{prefix}}/static/docket.js" defer></script>
 </head><body>
 <h1>{{.Heading}}</h1>
-{{if .Message}}<p class="empty">{{.Message}}</p>{{else}}{{with .Docket}}{{if .Note}}<p class="note">{{.Note}}</p>{{end}}
+{{if .Message}}<p class="empty">{{.Message}}</p>{{else}}{{with .Docket}}{{if and .Note .Items}}<p class="note">{{.Note}}</p>{{end}}
 {{if .Items}}<ol>
 {{range .Items}}<li><a class="item" href="/calendar/events/{{.ID}}" data-navigate="/calendar/events/{{.ID}}" data-item="{{.ID}}">
 <span class="time">{{.Time}}</span>
 <span class="title">{{.Title}}</span>
 <span class="meta">{{with kind .Kind}}<span class="kind">{{.}}</span>{{end}}{{if .Matter}}{{.Matter}}{{end}}{{if and .Matter .Location}} · {{end}}{{.Location}}</span>
 </a></li>
-{{end}}</ol>{{else}}<p class="empty">Nothing on your calendar today.</p>{{end}}{{end}}{{end}}
+{{end}}</ol>{{else}}<p class="empty">Nothing on your calendar today.{{with .Note}} {{.}}{{end}}</p>{{end}}{{end}}{{end}}
 </body></html>
 `))
 
