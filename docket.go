@@ -32,7 +32,7 @@ import (
 // ID and Version match package/togavsu-module.yaml.
 const (
 	ID      = "todays-docket"
-	Version = "1.0.5"
+	Version = "1.0.6"
 	// Prefix is where the core serves this module's pages: /m/{module id}.
 	Prefix = "/m/" + ID
 )
