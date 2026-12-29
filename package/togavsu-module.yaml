@@ -42,18 +42,48 @@ help:
   pages:
     - id: overview
       title: Today's docket
-      keywords: [today, docket, calendar, schedule, hearings, meetings]
+      keywords: [today, docket, calendar, schedule, hearings, meetings, court today, what do I have today, agenda, appointments, deadlines today, home widget, missing event, time zone, wrong day]
       covers: [todays-docket.today]
       body: |
-        The **Today's docket** widget lists your calendar items for today: the time,
-        the title, the matter, and the place. Today runs from midnight to midnight in
-        the firm's time zone.
+        ### What Today's docket shows
+        The **Today's docket** widget on Home lists your calendar items for today, under a heading with the day and date. Each line shows the time, the kind of item, the title, the matter, and the place, when it has them. The kinds are **Court**, **Meeting**, **Deadline**, **Blocked**, and **Other**.
 
-        - You see only items you're on, and only on matters you can open.
-        - Click an item to open it on the calendar. Click the widget's title to open
-          the whole calendar.
-        - Admins, attorneys, and staff can add the widget to Home. Accountant and
-          client sign-ins don't see it.
+        All-day items come first, then the rest by start time. Today runs from midnight to midnight in the firm's time zone.
+
+        You see only your own items: the ones that list you as attending, and the ones that came in from an outside calendar you connected. It isn't the whole firm's day.
+
+        ### Put Today's docket on Home
+        Admins, attorneys, and staff can use this widget. Accountants and clients can't.
+
+        1. Open Home and click Edit layout.
+        2. Pick Today's docket under Add widget and click **Add**.
+        3. Drag it where you want it, then click Done.
+
+        If it isn't in the list, the module may be off. An admin can check on [Administrative > Modules and marketplace](/admin?tab=modules).
+
+        ### Open or change something on Today's docket
+        Click an item to open it on the calendar. Click the widget's title to open the whole [calendar](/calendar). The widget only shows your day, so you add, move, and cancel items on the calendar, not here.
+
+        ### What the times on Today's docket mean
+        - **All day** is an item with no set hours.
+        - "Until 3:00 PM" started before today and ends at that time today.
+        - "9:00 AM on" starts today and runs past midnight.
+
+        Times are in the firm's time zone, not your computer's. If you work from another zone, the hours can look off by the difference.
+
+        ### Why something is missing from Today's docket
+        - You aren't listed as attending. Open the item on the [calendar](/calendar) and check who is on it.
+        - It's on another day in the firm's time zone.
+        - The page has been open a while. Reload Home.
+        - The item shows but has no matter beside it. The item has no matter, or you can't open that matter.
+
+        "Nothing on your calendar today." means Togavsu found no items for you, not that something failed.
+
+        ### Messages on Today's docket and what to do
+        - **The firm's time zone isn't set, so today follows UTC.** An admin sets Time zone on [Administrative > Firm profile](/admin?tab=firm_profile). Until then, late-day items can show on the wrong day.
+        - **The firm's time zone isn't one this module knows, so today follows UTC.** An admin picks a standard name there, such as America/Chicago.
+        - **Your role doesn't include the calendar.** The widget is for admins, attorneys, and staff.
+        - **Today's docket can't reach Togavsu right now. Try again in a minute.** Reload Home. Your calendar items are safe on the calendar.
     - id: agents
       title: Agent endpoints
       keywords: [api, agent, openapi]
